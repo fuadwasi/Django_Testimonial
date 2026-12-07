@@ -5,6 +5,8 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:widget": "esbuild widgets/src/index.ts --bundle --minify --format=iife --target=es2020 --outfile=widgets/dist/widget.v1.js",
+    "typecheck:widget": "tsc -p tsconfig.widget.json",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
@@ -17,6 +19,7 @@
     "@angular/forms": "^22.3.0",
     "@angular/platform-browser": "^22.3.0",
     "@angular/router": "^22.3.0",
+    "chart.js": "^4.6.3",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
@@ -24,6 +27,7 @@
     "@angular/build": "^22.3.0",
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.0",
+    "esbuild": "^0.28.2",
     "jsdom": "^31.0.0",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2",

@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "dev/**"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Django + MySQL 8.0)
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: testimonialsite_local
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    env:
+      DJANGO_SECRET_KEY: ci-only-secret-key-with-more-than-fifty-characters-1234567890
+      DJANGO_DEBUG: "False"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
+      EMAIL_BACKEND: django.core.mail.backends.smtp.EmailBackend
+      DB_ENGINE: mysql
+      DB_NAME: testimonialsite_local
+      DB_USER: root
+      DB_PASSWORD: root
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+
+    defaults:
+      run:
+        working-directory: TestimonialSite.Api
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: TestimonialSite.Api/requirements-dev.txt
+
+      - name: Install MySQL client headers
+        run: sudo apt-get update && sudo apt-get install -y default-libmysqlclient-dev build-essential pkg-config
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Audit Python dependencies
+        run: pip-audit -r requirements.txt
+
+      - name: Django checks
+        run: python manage.py check --deploy
+
+      - name: Migrations
+        run: python manage.py migrate --noinput
+
+      - name: Tests (MySQL)
+        run: python manage.py test -v 2
+
+      - name: OpenAPI schema
+        run: python manage.py spectacular --file schema.yml --validate
+
+      - name: Tests (SQLite)
+        env:
+          DB_ENGINE: sqlite
+        run: python manage.py test -v 1
+
+  frontend:
+    name: Frontend (Angular + widget runtime)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: TestimonialSite.Frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: TestimonialSite.Frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
+      - name: Unit tests
+        run: npm test -- --watch=false
+
+      - name: Build dashboard
+        run: npm run build
+
+      - name: Type-check widget runtime
+        run: npm run typecheck:widget
+
+      - name: Build widget runtime
+        run: npm run build:widget

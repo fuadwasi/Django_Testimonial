@@ -116,3 +116,7 @@ ehthumbs_vista.db
 .LSOverride
 
 /docs/Credentials
+
+# Standalone widget build output
+/TestimonialSite.Frontend/widgets/dist/
+

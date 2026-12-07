@@ -2,9 +2,19 @@ from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.middleware.csrf import get_token
+from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+
+from .serializers import (
+    CsrfSerializer,
+    DetailSerializer,
+    HealthSerializer,
+    LoginSerializer,
+    RegisterSerializer,
+    UserSerializer,
+)
 
 User = get_user_model()
 
@@ -19,6 +29,7 @@ def _serialize_user(user):
     }
 
 
+@extend_schema(responses=HealthSerializer)
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])
 def health_view(request):
@@ -26,6 +37,7 @@ def health_view(request):
     return Response({'status': 'ok'})
 
 
+@extend_schema(responses=CsrfSerializer)
 @api_view(['GET'])
 @permission_classes([permissions.AllowAny])
 def csrf_view(request):
@@ -33,6 +45,7 @@ def csrf_view(request):
     return Response({'csrfToken': get_token(request)})
 
 
+@extend_schema(request=RegisterSerializer, responses={201: UserSerializer})
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def register_view(request):
@@ -64,6 +77,7 @@ def register_view(request):
     return Response(_serialize_user(user), status=status.HTTP_201_CREATED)
 
 
+@extend_schema(request=LoginSerializer, responses=UserSerializer)
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def login_view(request):
@@ -80,6 +94,7 @@ def login_view(request):
     return Response(_serialize_user(user), status=status.HTTP_200_OK)
 
 
+@extend_schema(request=None, responses=DetailSerializer)
 @api_view(['POST'])
 @permission_classes([permissions.IsAuthenticated])
 def logout_view(request):
@@ -88,6 +103,7 @@ def logout_view(request):
     return Response({'detail': 'Logged out.'}, status=status.HTTP_200_OK)
 
 
+@extend_schema(responses=UserSerializer)
 @api_view(['GET'])
 @permission_classes([permissions.IsAuthenticated])
 def me_view(request):

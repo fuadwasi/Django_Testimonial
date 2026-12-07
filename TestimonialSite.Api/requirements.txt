@@ -1,7 +1,39 @@
-asgiref==3.13.0
-Django==6.1.4
-django-cors-headers==4.9.0
+# Runtime dependencies (pinned).
+# Install with: pip install -r requirements.txt
+#
+# Django 6.0 is intentionally pinned instead of 6.1: Django 6.1 requires
+# MySQL 8.4+, while the local development server is MySQL 8.0.x.
+
+Django==6.0.11
 djangorestframework==3.18.3
+django-cors-headers==4.9.0
 python-dotenv==1.2.4
+asgiref==3.13.0
 sqlparse==0.6.1
 tzdata==2026.6
+
+# Database drivers (configurable via DB_ENGINE)
+mysqlclient==2.3.2
+psycopg[binary]==3.3.9
+
+# API documentation and filtering
+drf-spectacular==0.30.0
+django-filter==26.2
+
+# Payments
+stripe==17.1.0
+
+# Background tasks and cache
+celery==5.7.0
+redis==8.2.0
+django-redis==7.0.0
+
+# Files and object storage
+Pillow==13.0.0
+django-storages==1.14.6
+boto3==1.44.19
+
+# Production serving and observability
+gunicorn==27.0.1
+whitenoise==6.12.0
+sentry-sdk==3.0.2

@@ -7,6 +7,8 @@
 **Review type:** Dependency inventory, version currency, stack-area readiness, and PRD gap analysis
 **Method:** Static inspection of the repository plus executed checks (`pip check`, `manage.py check`, `manage.py check --deploy`, Django tests, Angular unit tests, `npm audit`, `npm ls`) and PyPI/npm registry version lookups.
 
+> **Dependency resolution update (2026-12-07 18:07 +06:00):** the gaps in §5 have been addressed; the revised matrix is below and full evidence is in §11. Django is now pinned to **6.0.11** because Django 6.1 requires MySQL 8.4+, while the provided local server is MySQL 8.0.46.
+
 ---
 
 ## 1. Executive Summary
@@ -15,8 +17,8 @@ The project is a clean, up-to-date **scaffold**, not yet an implementation of th
 
 | Area | Status | Summary |
 |---|---|---|
-| Backend stack health | 🟢 Healthy | 7 pinned Python packages, all at latest public releases; `pip check` clean; Django system checks pass |
-| Frontend stack health | 🟢 Healthy | Angular 22.3.x, 15 direct dependencies (8 prod / 7 dev), 453 total packages, `npm audit` reports **0 vulnerabilities** |
+| Backend stack health | 🟢 Healthy | 22 pinned runtime packages (Django 6.0.11), current for the MySQL 8.0 target; `pip check` clean; Django system checks pass |
+| Frontend stack health | 🟢 Healthy | Angular 22.3.x, 17 direct dependencies (9 prod / 8 dev), `npm audit` reports **0 vulnerabilities** |
 | Test baseline | 🟢 Passing | Django: 3/3 tests pass. Angular: 2/2 unit tests pass |
 | Feature coverage vs. PRD P0 | 🔴 Early | **0 of 24** P0 functional requirements fully met; **2 partial** (FR-001, FR-003); 22 not started |
 | API coverage vs. PRD §24 | 🔴 Early | 3 of 38 PRD endpoints exist (all differ in path/contract); 3 extra scaffolding endpoints |
@@ -63,7 +65,7 @@ All versions were compared with the latest release on PyPI on 2026-12-07.
 
 | Package | Declared / Installed | Latest | Status | Role in PRD |
 |---|---|---|---|---|
-| Django | 6.1.4 | 6.1.4 | 🟢 Current | Core framework (§29) |
+| Django | 6.0.11 (was 6.1.4) | 6.1.4 | 🟡 Pinned for MySQL 8.0 compatibility — see §11 | Core framework (§29) |
 | djangorestframework | 3.18.3 | 3.18.3 | 🟢 Current | REST API (§29) |
 | django-cors-headers | 4.9.0 | 4.9.0 | 🟢 Current | SPA ↔ API CORS (§29) |
 | python-dotenv | 1.2.4 | 1.2.4 | 🟢 Current | Environment configuration (§25) |
@@ -154,25 +156,27 @@ All versions were compared with the latest release on PyPI on 2026-12-07.
 
 ## 5. Stack-Area Readiness Matrix
 
+*Updated 2026-12-07 after dependency resolution. Implementation status reflects code present in the working tree; "ready to configure" means the package and settings hook exist but external credentials or a service are still required.*
+
 | PRD stack area | Dependencies present? | Implementation present? | Overall |
 |---|---|---|---|
-| Web framework (Django) | ✅ | ✅ settings/project | 🟢 Ready |
-| REST API (DRF) | ✅ | ✅ 6 endpoints | 🟡 Scaffold only |
+| Web framework (Django) | ✅ Django 6.0.11 | ✅ settings/project | 🟢 Ready |
+| REST API (DRF) | ✅ DRF 3.18.3 + filtering, pagination, schema | ✅ 6 endpoints | 🟡 Scaffold only |
 | Authentication (Django auth) | ✅ | 🟡 login/logout/register/me | 🟡 Missing verification/reset API |
-| Relational DB (SQLite) | ✅ (stdlib) | ✅ local only | 🟡 Dev only |
-| Relational DB (PostgreSQL) | ❌ driver, hardcoded engine | ❌ | 🔴 Blocks production |
-| Relational DB (MySQL) | ❌ driver | ❌ | 🔴 Unsupported today |
+| Relational DB (SQLite) | ✅ (stdlib) | ✅ dev/CI fallback | 🟢 Ready |
+| Relational DB (PostgreSQL) | ✅ `psycopg[binary]` 3.3.9 + env config | ❌ no server available | 🟡 Ready to connect |
+| Relational DB (MySQL) | ✅ `mysqlclient` 2.3.2 + env config | ✅ DB created, migrations/tests pass | 🟢 Ready |
 | Sessions/CSRF/CORS | ✅ | ✅ | 🟢 Ready |
-| Payments (Stripe) | ❌ SDK + config | ❌ | 🔴 Blocks P0 billing |
-| Transactional email | 🟡 console backend only | ❌ | 🔴 Blocks verification/notifications |
-| Background tasks (Celery) | ❌ | ❌ | 🟡 Deferrable per PRD |
-| Cache / rate-limit coordination (Redis) | ❌ | ❌ | 🟡 Optional, needed at scale |
-| Object storage (S3/Azure) | ❌ | ❌ | 🟡 Only for profile photos (P1) |
-| Analytics/charting | ❌ | ❌ | 🔴 Dashboard P0 totals possible without charts; P1 chart blocked |
-| Widget runtime | ❌ | ❌ | 🔴 Blocks FR-019/FR-020 |
-| Observability (Sentry/OTel, structured logs) | ❌ | 🟡 basic health endpoint | 🔴 NFR-010 unmet |
-| CI/CD | ❌ | ❌ | 🔴 NFR-012/§34 unmet |
-| API documentation | ❌ | ❌ | 🟡 NFR-012 partially unmet |
+| Payments (Stripe) | ✅ `stripe` 17.1.0 + settings | ❌ no keys/endpoints yet | 🟡 Ready to implement |
+| Transactional email | ✅ Django SMTP backend + env config | 🟡 console in dev; no provider account | 🟡 Ready to configure |
+| Background tasks (Celery) | ✅ `celery` 5.7.0 + Redis config | 🟡 eager mode; no broker running | 🟡 Installed/configured |
+| Cache / rate-limit coordination (Redis) | ✅ `redis` 8.2.0 + `django-redis` 7.0.0 | 🟡 LocMem fallback in use | 🟡 Ready; daemon absent |
+| Object storage (S3/Azure) | ✅ `django-storages` + `boto3` + `Pillow` | 🟡 local filesystem default; S3 optional | 🟡 Ready to configure |
+| Analytics/charting | ✅ `chart.js` 4.6.3 | ❌ no chart component yet | 🟡 Dependency resolved |
+| Widget runtime | ✅ standalone TS bundle + `esbuild` 0.28.2 | ✅ v1 loader builds (2.4 KB) | 🟢 Ready (public API pending) |
+| Observability (Sentry/OTel, structured logs) | ✅ `sentry-sdk` 3.0.2 + logging config | 🟡 no DSN; health endpoint present | 🟢 Ready to configure |
+| CI/CD | ✅ `.github/workflows/ci.yml` | 🟡 defined, not yet run on GitHub | 🟡 Defined |
+| API documentation | ✅ `drf-spectacular` 0.30.0 | ✅ `/api/schema/` + `/api/docs/` return 200 | 🟢 Ready |
 
 ---
 
@@ -333,3 +337,107 @@ Not run (not available in the repo): `pip-audit`, `ruff`, coverage, e2e tests, P
 - `db.sqlite3` was treated as disposable local state; the review assumes it is not production data (it is gitignored).
 - No security/penetration testing was performed; the security section reflects framework checks and static configuration only.
 - The PRD's open decisions (currency, tax, consent wording, deletion policy, SEO, email/hosting providers) remain unresolved; several of them change dependency choices (Stripe Tax, django-anymail provider, CDN/storage vendor).
+
+---
+
+## 11. Dependency Resolution Update — 2026-12-07 18:07 (+06:00)
+
+### 11.1 MySQL verification, database creation, and framework pin
+
+- Credentials were read from `docs/Credentials/locelhost_credential.md` (the file is gitignored). The secret is not reproduced here.
+- Authenticated successfully against `127.0.0.1:3306` as `agentmysqluser`; server version **8.0.46** (MySQL Community Server).
+- Confirmed the account has global `CREATE`, `DROP`, `ALTER`, `INDEX`, and `CREATE TEMPORARY TABLES` privileges, sufficient for migrations and Django test databases.
+- Created the application database:
+
+```sql
+CREATE DATABASE IF NOT EXISTS testimonialsite_local
+  CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+```
+
+- **Framework pin:** Django 6.1.4 refuses MySQL < 8.4 (`NotSupportedError: MySQL 8.4 or later is required (found 8.0.46)`). To use the provided MySQL 8.0 server rather than upgrade a shared local instance, Django was pinned to **6.0.11**, whose MySQL backend supports **8.0.11+**. The email settings were switched from Django 6.1’s `MAILERS` to 6.0’s `EMAIL_*` settings accordingly.
+- Upgrade path: move the server to MySQL 8.4 LTS (or 8.4-compatible managed MySQL) and then raise Django to 6.1+/6.2 LTS; revisit the email settings block at that point.
+
+### 11.2 Packages installed
+
+Backend runtime (`requirements.txt`):
+
+| Package | Version | Purpose (matrix row) |
+|---|---|---|
+| Django | 6.0.11 | Web framework |
+| djangorestframework | 3.18.3 | REST API |
+| django-cors-headers | 4.9.0 | Sessions/CSRF/CORS |
+| python-dotenv | 1.2.4 | Environment configuration |
+| mysqlclient | 2.3.2 | MySQL driver |
+| psycopg[binary] | 3.3.9 | PostgreSQL driver |
+| drf-spectacular | 0.30.0 | API documentation |
+| django-filter | 26.2 | API filtering |
+| stripe | 17.1.0 | Payments |
+| celery | 5.7.0 | Background tasks |
+| redis | 8.2.0 | Cache/broker client |
+| django-redis | 7.0.0 | Django cache backend |
+| Pillow | 13.0.0 | Image handling |
+| django-storages | 1.14.6 | Object storage |
+| boto3 | 1.44.19 | S3 storage driver |
+| sentry-sdk | 3.0.2 | Error tracking |
+| gunicorn | 27.0.1 | Production WSGI server |
+| whitenoise | 6.12.0 | Production static files |
+
+Development tooling (`requirements-dev.txt`): `pytest` 9.2.0, `pytest-django` 4.14.0, `coverage` 7.18.0, `factory-boy` 3.3.3, `ruff` 0.17.6, `pip-audit` 2.10.1. A full resolved snapshot is stored in `requirements.lock.txt` (83 packages).
+
+Frontend: `chart.js` 4.6.3 (analytics) and `esbuild` 0.28.2 (widget bundle) added; 17 direct dependencies total, `npm audit` still reports **0 vulnerabilities**.
+
+### 11.3 Configuration and code changes
+
+| File | Change |
+|---|---|
+| `TestimonialSite.Api/config/settings.py` | Env-driven `DB_ENGINE` (`sqlite` / `mysql` / `postgresql`); MySQL `utf8mb4` + `STRICT_TRANS_TABLES` + `read committed`; `django_filters`, `drf_spectacular`; pagination, filtering, throttling, schema class; Redis cache with LocMem fallback; Celery settings; SMTP email settings; Stripe keys; S3 storage switch; Sentry init; structured logging; production security flags gated by `DEBUG`; WhiteNoise only when `DEBUG=False` |
+| `TestimonialSite.Api/config/celery.py`, `config/__init__.py` | Celery application + Django auto-discovery |
+| `TestimonialSite.Api/config/urls.py` | `/api/schema/` and `/api/docs/` (OpenAPI 3 + Swagger UI) |
+| `TestimonialSite.Api/accounts/serializers.py`, `accounts/views.py` | Schema annotations/serializers so OpenAPI generation has zero warnings |
+| `TestimonialSite.Api/requirements.txt`, `requirements-dev.txt`, `requirements.lock.txt` | Runtime/dev split, exact pins, full lock |
+| `TestimonialSite.Api/pyproject.toml` | Ruff (py312, E/F/I/UP/B/DJ) and pytest-django configuration |
+| `TestimonialSite.Api/.env` (gitignored), `.env.example` | DB/Stripe/email/Redis/S3/Sentry variables |
+| `TestimonialSite.Frontend/package.json`, `tsconfig.widget.json`, `widgets/src/index.ts` | Framework-free widget runtime + `build:widget` / `typecheck:widget` scripts |
+| `.github/workflows/ci.yml` | Backend (MySQL 8.0 service + SQLite) and frontend jobs: install, lint, audit, migrate, test, build, schema validation |
+| `.gitignore` | Ignores widget build output |
+
+### 11.4 Verification evidence
+
+| Check | Command | Result |
+|---|---|---|
+| MySQL connection | `mysql -e "SELECT @@version"` | `8.0.46` |
+| Database created | `information_schema.SCHEMATA` query | `testimonialsite_local`, `utf8mb4`, `utf8mb4_unicode_ci` |
+| Django uses MySQL | `manage.py shell -c "...connection.vendor..."` | `mysql`, `testimonialsite_local`, server `(8, 0, 46)` |
+| Migrations | `manage.py migrate --noinput` | All `accounts`, `admin`, `auth`, `contenttypes`, `sessions` migrations applied |
+| Tables | `information_schema.TABLES` | 10 tables, all `InnoDB` / `utf8mb4_unicode_ci` |
+| Backend tests (MySQL) | `manage.py test` | `Ran 3 tests ... OK` (3.57 s), test DB `test_testimonialsite_local` created/destroyed |
+| Backend tests (SQLite) | `manage.py test` with `DB_ENGINE=sqlite` | `Ran 3 tests ... OK` |
+| Pytest | `pytest -q` | `3 passed in 5.47s` |
+| System check | `manage.py check` | 0 issues |
+| Deploy check | `manage.py check --deploy` (DEBUG=False, strong secret, SMTP) | **0 issues** (was 1 error + 6 warnings) |
+| Lint | `ruff check .` | `All checks passed!` |
+| Python audit | `pip-audit -r requirements.txt` | `No known vulnerabilities found` |
+| Dependency integrity | `pip check` | `No broken requirements found.` |
+| OpenAPI | `manage.py spectacular --file schema.yml --validate` | `OK` (0 warnings/errors) |
+| Docs endpoints | `GET /api/schema/`, `/api/docs/` via test client | `200 application/vnd.oai.openapi`, `200 text/html` |
+| Celery wiring | import `config.celery` | app `testimonialhub`, broker `redis://localhost:6379/0`, `eager=True` |
+| Stripe/storage/Sentry imports | runtime import check | `stripe 17.1.0`, `S3Storage`, `sentry-sdk 3.0.2` |
+| Widget type-check | `npm run typecheck:widget` | Passed |
+| Widget build | `npm run build:widget` | `widgets/dist/widget.v1.js` — 2,482 bytes |
+| Angular build | `npm run build` | Success — 219.17 kB initial bundle |
+| Frontend audit | `npm audit` | 0 vulnerabilities |
+| Secret hygiene | `git check-ignore -v` | `.env` and `docs/Credentials/locelhost_credential.md` are ignored |
+
+### 11.5 External prerequisites still outstanding
+
+These do not block dependency resolution, but the corresponding features cannot run end-to-end until they are supplied:
+
+1. **Redis** is not installed as a service on this machine. Cache falls back to per-process `LocMemCache` and Celery runs eagerly; start Redis (or set `REDIS_URL` to a hosted instance) to use shared throttling/cache and real async tasks.
+2. **Stripe** test secret key, publishable key, price ID, and webhook signing secret must be placed in `.env`.
+3. **Email** provider credentials/verified sender domain are required; the development console backend intentionally prints messages instead of sending them.
+4. **Object storage** bucket and credentials are needed only when profile-photo uploads begin; local filesystem storage is the default.
+5. **PostgreSQL** has its driver and settings branch but no local server was available to execute an integration test.
+6. **Sentry DSN** is blank; logging is active, but error reporting stays disabled until configured.
+7. **CI** workflow is defined but has not executed on GitHub; the same commands were run locally.
+8. **Product implementation** (spaces, testimonials, widgets API, billing endpoints, frontend screens) remains outstanding per §6; this update resolves the dependency layer only.
+
