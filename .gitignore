@@ -1,0 +1,116 @@
+# ==========================================
+# Python & Django
+# ==========================================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+env/
+env.bak/
+venv.bak/
+
+# Django databases, media, static, and local secrets
+*.sqlite3
+*.sqlite3-journal
+db.sqlite3
+db.sqlite3-journal
+/TestimonialSite.Api/staticfiles/
+/TestimonialSite.Api/media/
+staticfiles/
+media/
+local_settings.py
+.env
+.env.*
+!.env.example
+celerybeat-schedule
+celerybeat.pid
+
+# Testing & coverage (Python)
+.tox/
+.nox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+.hypothesis/
+.pytest_cache/
+htmlcov/
+
+# ==========================================
+# Node.js & Angular
+# ==========================================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+.pnpm-debug.log*
+
+# Angular build & cache outputs
+/TestimonialSite.Frontend/dist/
+/TestimonialSite.Frontend/.angular/
+.angular/
+tmp/
+out-tsc/
+bazel-out/
+*.tsbuildinfo
+
+# Testing & coverage (Frontend)
+/TestimonialSite.Frontend/coverage/
+coverage/
+e2e/*.js
+e2e/*.map
+
+# ==========================================
+# IDEs, Editors & OS
+# ==========================================
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+.history/
+.idea/
+*.sublime-workspace
+*.sublime-project
+*.swp
+*.swo
+*~
+
+# Windows / macOS
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+ehthumbs_vista.db
+*.stackdump
+[Dd]esktop.ini
+.DS_Store
+.AppleDouble
+.LSOverride
