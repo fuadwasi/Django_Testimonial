@@ -12,8 +12,10 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
-lib64/
+# Root-only virtualenv artefacts; unanchored "lib/" would also ignore
+# frontend source folders such as TestimonialSite.Frontend/src/lib/.
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -39,6 +41,9 @@ db.sqlite3
 db.sqlite3-journal
 /TestimonialSite.Api/staticfiles/
 /TestimonialSite.Api/media/
+# Generated OpenAPI schema artifacts (CI and local `spectacular` runs)
+/TestimonialSite.Api/schema.yml
+/TestimonialSite.Api/openapi.yml
 staticfiles/
 media/
 local_settings.py
@@ -48,12 +53,26 @@ local_settings.py
 celerybeat-schedule
 celerybeat.pid
 
+# Secret material that must never be committed
+*.pem
+*.key
+*.p12
+*.pfx
+.pgpass
+
+# Runtime logs (session logs in /logs use .md and stay tracked)
+*.log
+
 # Testing & coverage (Python)
 .tox/
 .nox/
 .coverage
 .coverage.*
 .cache
+.ruff_cache/
+.mypy_cache/
+.dmypy.json
+dmypy.json
 nosetests.xml
 coverage.xml
 *.cover
