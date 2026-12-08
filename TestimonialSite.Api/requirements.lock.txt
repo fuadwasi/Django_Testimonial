@@ -78,6 +78,7 @@ tzdata==2026.6
 tzlocal==5.4.5
 uritemplate==4.2.0
 urllib3==2.8.0
+uuid6==2025.0.1
 vine==5.1.0
 wcwidth==0.9.6
 whitenoise==6.12.0

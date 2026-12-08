@@ -1,11 +1,12 @@
-from django.contrib.auth import authenticate, get_user_model, login, logout
-from django.contrib.auth.password_validation import validate_password
+from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.middleware.csrf import get_token
 from drf_spectacular.utils import extend_schema
 from rest_framework import permissions, status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.response import Response
+
+from core.validators import normalize_email
 
 from .serializers import (
     CsrfSerializer,
@@ -15,17 +16,16 @@ from .serializers import (
     RegisterSerializer,
     UserSerializer,
 )
-
-User = get_user_model()
+from .services import register_user_with_workspace
 
 
 def _serialize_user(user):
     return {
-        'id': user.pk,
-        'username': user.username,
+        'id': str(user.pk),
         'email': user.email,
-        'first_name': user.first_name,
-        'last_name': user.last_name,
+        'email_verified_at': user.email_verified_at,
+        'timezone': user.timezone,
+        'locale': user.locale,
     }
 
 
@@ -49,30 +49,25 @@ def csrf_view(request):
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def register_view(request):
-    """Register a user using Django's built-in User model and password validators."""
-    username = (request.data.get('username') or '').strip()
-    email = (request.data.get('email') or '').strip()
+    """Register an email-only user and atomically provision workspace + FREE subscription."""
+    email = request.data.get('email') or ''
     password = request.data.get('password') or ''
+    tz = request.data.get('timezone') or 'UTC'
+    locale = request.data.get('locale') or 'en'
+    workspace_name = request.data.get('workspace_name')
 
-    if not username or not password:
-        return Response(
-            {'detail': 'Username and password are required.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    if User.objects.filter(username=username).exists():
-        return Response(
-            {'detail': 'A user with that username already exists.'},
-            status=status.HTTP_400_BAD_REQUEST,
-        )
-
-    candidate = User(username=username, email=email)
     try:
-        validate_password(password, user=candidate)
+        user, _, _ = register_user_with_workspace(
+            email=email,
+            password=password,
+            timezone=tz,
+            locale=locale,
+            workspace_name=workspace_name,
+        )
     except DjangoValidationError as exc:
-        return Response({'detail': list(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        messages = exc.messages if hasattr(exc, 'messages') else [str(exc)]
+        return Response({'detail': list(messages)}, status=status.HTTP_400_BAD_REQUEST)
 
-    user = User.objects.create_user(username=username, email=email, password=password)
     login(request, user)
     return Response(_serialize_user(user), status=status.HTTP_201_CREATED)
 
@@ -81,13 +76,13 @@ def register_view(request):
 @api_view(['POST'])
 @permission_classes([permissions.AllowAny])
 def login_view(request):
-    """Authenticate and start a Django session using built-in authentication."""
-    username = (request.data.get('username') or '').strip()
+    """Authenticate by normalized email and password and start a Django session."""
+    _, normalized_email = normalize_email(request.data.get('email') or '')
     password = request.data.get('password') or ''
-    user = authenticate(request, username=username, password=password)
+    user = authenticate(request, username=normalized_email, password=password)
     if user is None:
         return Response(
-            {'detail': 'Invalid username or password.'},
+            {'detail': 'Invalid email or password.'},
             status=status.HTTP_401_UNAUTHORIZED,
         )
     login(request, user)

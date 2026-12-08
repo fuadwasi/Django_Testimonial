@@ -85,6 +85,13 @@ INSTALLED_APPS = [
     'django_filters',
     'drf_spectacular',
     'accounts',
+    'workspaces',
+    'billing',
+    'spaces',
+    'testimonials',
+    'widgets',
+    'files',
+    'operations',
 ]
 
 MIDDLEWARE = [
@@ -354,6 +361,52 @@ CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_TASK_TRACK_STARTED = True
 CELERY_TASK_TIME_LIMIT = env_int('CELERY_TASK_TIME_LIMIT', 300)
 CELERY_TIMEZONE = TIME_ZONE
+
+# Background operations & retention
+EMAIL_DISPATCH_INTERVAL_SECONDS = env_int('EMAIL_DISPATCH_INTERVAL_SECONDS', 60)
+EMAIL_LOCK_TIMEOUT_SECONDS = env_int('EMAIL_LOCK_TIMEOUT_SECONDS', 600)
+ANALYTICS_REFRESH_MINUTES = env_int('ANALYTICS_REFRESH_MINUTES', 10)
+
+from celery.schedules import crontab  # noqa: E402
+
+CELERY_BEAT_SCHEDULE = {
+    'dispatch-email-outbox': {
+        'task': 'operations.dispatch_email_outbox',
+        'schedule': float(EMAIL_DISPATCH_INTERVAL_SECONDS),
+    },
+    'refresh-space-daily-stats': {
+        'task': 'operations.refresh_space_daily_stats',
+        'schedule': float(ANALYTICS_REFRESH_MINUTES * 60),
+    },
+    'nightly-space-daily-stats': {
+        'task': 'operations.nightly_space_daily_stats',
+        'schedule': crontab(hour=0, minute=15),
+    },
+    'purge-soft-deleted': {
+        'task': 'operations.purge_soft_deleted',
+        'schedule': crontab(hour=3, minute=0),
+    },
+    'scrub-abuse-data': {
+        'task': 'operations.scrub_abuse_data',
+        'schedule': crontab(hour=3, minute=30),
+    },
+    'purge-webhook-payloads': {
+        'task': 'operations.purge_webhook_payloads',
+        'schedule': crontab(hour=4, minute=0),
+    },
+    'redact-email-outbox': {
+        'task': 'operations.redact_email_outbox',
+        'schedule': crontab(hour=4, minute=15),
+    },
+    'purge-audit-logs': {
+        'task': 'operations.purge_audit_logs',
+        'schedule': crontab(day_of_month=1, hour=4, minute=30),
+    },
+    'cleanup-orphan-files': {
+        'task': 'operations.cleanup_orphan_files',
+        'schedule': crontab(day_of_week='sunday', hour=5, minute=0),
+    },
+}
 
 
 # Email (SMTP when configured, console backend for local development).

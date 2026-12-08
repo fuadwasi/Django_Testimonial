@@ -11,6 +11,7 @@ python-dotenv==1.2.4
 asgiref==3.13.0
 sqlparse==0.6.1
 tzdata==2026.6
+uuid6==2025.0.1
 
 # Database drivers (configurable via DB_ENGINE)
 mysqlclient==2.3.2

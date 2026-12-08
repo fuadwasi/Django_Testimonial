@@ -1,0 +1,37 @@
+# Tasks
+
+## 1. Dependencies and Shared Core Primitives
+
+- [x] 1.1 Add `uuid6` to `TestimonialSite.Api/requirements.txt` (and install into `.venv` / update lockfile) and verify `python -c "import uuid6; print(uuid6.uuid7())"` succeeds.
+- [x] 1.2 Create `TestimonialSite.Api/core/` (`uuids.py`, `models.py`, `db.py`, `validators.py`) with `new_uuid()`, `TimestampedModel`, `AppendOnlyModel`, `SoftDeleteQuerySet`/`SoftDeleteManager`, email/slug normalization helpers, plain-text/HTML rejection helpers, and `lock_subscription_for_workspace()`; verify with unit tests covering UUIDv7 ordering, soft-delete manager filtering (`objects` vs `all_objects`), and normalization helpers.
+
+## 2. Custom Identity (`accounts`) and App Scaffolding
+
+- [x] 2.1 Replace `accounts.User` with the UUIDv7, email-only `AbstractBaseUser` + `PermissionsMixin` model (`db_table = "user"`, `email`, `email_normalized`, `email_verified_at`, `timezone`, `locale`, `deleted_at`, `created_at`, `updated_at`), custom `UserManager`, and custom `UserAdmin`; remove local `db.sqlite3` and regenerate `accounts/migrations/0001_initial.py`, verifying `manage.py check` and `manage.py migrate` succeed on a fresh database.
+- [x] 2.2 Scaffold the seven new Django apps (`workspaces`, `billing`, `spaces`, `testimonials`, `widgets`, `files`, `operations`), register them in `config/settings.py` `INSTALLED_APPS`, and configure `EMAIL_DISPATCH_INTERVAL_SECONDS` (default `60`) and `ANALYTICS_REFRESH_MINUTES` (default `10`) settings; verify `manage.py check` passes.
+
+## 3. Tenancy (`workspaces`) and Billing (`billing`) Models & Services
+
+- [x] 3.1 Implement `Workspace` (`workspace`) and `WorkspaceMembership` (`workspace_membership`) models with exact columns, `CheckConstraint`s, `UniqueConstraint`s, indexes, and reserved-slug / single-owner / cross-tenant 404 helper services; verify initial migrations apply and `workspaces` unit tests confirm single-owner enforcement, reserved-slug rejection, and soft-delete slug retention.
+- [x] 3.2 Implement `Plan` (`plan`), `PlanPrice` (`plan_price`), `Subscription` (`subscription`), and `StripeWebhookEvent` (`stripe_webhook_event`) models with exact constraints and `PROTECT`/`CASCADE` referential actions, plus an idempotent `seed_plans` command/data migration creating `FREE` (`3`/`100`) and `PRO` (`25`/`1000`); verify migrations apply and `billing` tests confirm constraints, duplicate webhook rejection, and plan seeding.
+- [x] 3.3 Implement `accounts` email-only registration/login serializers, views, `templates/registration/login.html`, and atomic signup provisioning service (creating `User`, personal `Workspace`, `OWNER` `WorkspaceMembership`, `FREE` `Subscription`, and `AuditLog`/`EmailOutbox` hooks) plus account-deletion sole-owner guard; verify `accounts` tests pass for email login, case-insensitive uniqueness, rollback on failure, and sole-owner delete blocking.
+- [x] 3.4 Implement `billing` concurrency-safe plan-limit checks (`check_space_quota`, `check_testimonial_quota`) using `lock_subscription_for_workspace()` and quota release on soft delete / re-check on restore; verify `billing` tests cover limit enforcement, downgrade preservation, and concurrent quota behavior.
+
+## 4. Assets (`files`), Spaces (`spaces`), and Testimonials (`testimonials`)
+
+- [x] 4.1 Implement `FileAsset` (`file_asset`) model with exact columns, `CheckConstraint`s (`purpose`, `status`, `size_bytes > 0`), indexes, and readiness helper (`is_publicly_servable`); verify migrations apply and `files` unit tests cover constraints, readiness gating, and soft delete.
+- [x] 4.2 Implement `Space` (`space`) and `SpaceFormField` (`space_form_field`) models with exact constraints (including `status NOT IN ('ACTIVE','PAUSED') OR slug_frozen_at IS NOT NULL`), plus space-creation/lifecycle services that seed the 9 system fields, freeze `public_slug` on first activation, protect core required fields, and validate custom `options` JSON; verify migrations apply and `spaces` tests cover lifecycle transitions, slug freeze immutability, system-field seeding, and `PROTECT` on answered fields.
+- [x] 4.3 Implement `Testimonial` (`testimonial`), `TestimonialAnswer` (`testimonial_answer`), and `TestimonialRevision` (`testimonial_revision`) models with exact consent/status `CheckConstraint`s, indexes, and plain-text/HTML validation; verify migrations apply and `testimonials` constraint tests confirm publishing without consent fails at the DB level and non-unique `contributor_email_normalized` works across workspaces.
+- [x] 4.4 Implement `testimonials` submission, moderation, and revision services: rating-scale and `CHOICE` key validation, SHA-256 `consented_content_hash`, 90-day `abuse_data_expires_at`, initial `SUBMISSION` revision, material `CONTENT`/`ATTRIBUTION` edit unpublishing (`consent_renewal_required = True`, `status = PENDING`), and non-material edit handling; verify `testimonials` service tests cover every revision type and consent-renewal flow.
+
+## 5. Delivery (`widgets`) and Operations (`operations`)
+
+- [x] 5.1 Implement `Widget` (`widget`), `WidgetSpace` (`widget_space` with `CompositePrimaryKey`), and `WidgetTestimonial` (`widget_testimonial` with `CompositePrimaryKey`) models, key-rotation service, source-mode validation, and the single reusable `eligible_testimonials_for_widget` queryset + public payload serializer; verify migrations apply and `widgets` tests cover `PUBLISHED`/consent/re-consent/`HIDDEN`/deleted/`ARCHIVED`/`PAUSED` eligibility, deterministic ordering, key rotation, and absence of PII in public payloads.
+- [x] 5.2 Implement `AuditLog` (`audit_log`), `EmailOutbox` (`email_outbox`), and `SpaceDailyStat` (`space_daily_stat` with `CompositePrimaryKey`) models with exact constraints and indexes; verify migrations apply and `operations` model tests cover composite PK uniqueness, `dedupe_key` uniqueness, and `SET NULL` survival after workspace/user deletion.
+- [x] 5.3 Implement transactional `EmailOutbox` enqueue/dispatcher service and Celery task (atomic claiming, `1m`/`5m`/`15m`/`1h`/`6h` backoff, stale-lock reclaim, configurable `EMAIL_DISPATCH_INTERVAL_SECONDS`) and idempotent `SpaceDailyStat` recompute/backfill service and Celery task (`ANALYTICS_REFRESH_MINUTES`); verify `operations` tests cover transaction rollback safety, retry/reclaim, late submissions, and soft-delete stat recomputation.
+- [x] 5.4 Implement scheduled data-retention and purge services/tasks/commands (30-day child-to-parent soft-delete purge with storage-failure retry safety and system `AuditLog` entry, 90-day abuse scrub, 180-day webhook payload `{}` purge, 30-day email outbox redaction, 12-month audit purge, and 7-day orphan file cleanup); verify `operations` retention tests cover grace-window boundaries, storage error preservation, and idempotency.
+
+## 6. Cross-Cutting Integration & Verification
+
+- [x] 6.1 Add an end-to-end scenario test implementing the `docs/data-model.md` §7 walkthrough (two users, two workspaces, `FREE`/`PRO` plans, four spaces, fifteen testimonials, revisions, `SPACES`/`CURATED` widgets, files, webhooks, outbox, audit logs, daily stats, and cross-tenant 404 isolation); verify all assertions pass under `pytest`.
+- [x] 6.2 Run `manage.py makemigrations --check --dry-run`, `manage.py check`, full `pytest` suite, and `ruff check .` in `TestimonialSite.Api`, confirming zero pending migrations, zero lint errors, and 100% passing tests.
