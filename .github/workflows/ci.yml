@@ -72,7 +72,7 @@ jobs:
         run: python manage.py migrate --noinput
 
       - name: Tests (MySQL)
-        run: python manage.py test -v 2
+        run: python -m pytest -q
 
       - name: OpenAPI schema
         run: python manage.py spectacular --file schema.yml --validate
@@ -80,7 +80,7 @@ jobs:
       - name: Tests (SQLite)
         env:
           DB_ENGINE: sqlite
-        run: python manage.py test -v 1
+        run: python -m pytest -q
 
   frontend:
     name: Frontend (Angular + widget runtime)
